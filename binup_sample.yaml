@@ -1,0 +1,52 @@
+# Global directory where all managed binaries are installed.
+# Supports ~ for home dir.
+bin_dir: ~/bin
+# tmp_dir: /tmp          # working directory for downloads; cleaned up after each install
+# gh_token: ghp_xxxx     # GitHub token; raises API limit from 60 to 5000 req/hr
+                          # GITHUB_TOKEN env var takes precedence if both are set
+
+tools:
+  - name: binup
+    repo: https://github.com/jkandasa/binup
+    # Optional: pin to a specific version. Omit or set "latest" to always track the newest release.
+    # version: 0.1.0
+    # version: latest
+    # Shell command to detect the currently-installed version.
+    # {bin} expands to the absolute path of the managed binary.
+    version_command: "binup version"
+    # Optional: regex with one capture group to extract the version.
+    # Default: (\d+\.\d+\.\d+...)
+    # version_regex: '(\d+\.\d+\.\d+)'
+    # Asset filename template. Placeholders: {os}, {arch}, {version}, {tag}.
+    #   {version} — tag without leading v  e.g. 0.1.0
+    #   {tag}     — raw release tag        e.g. v0.1.0
+    asset: "binup-{os}-{arch}.tar.gz"
+    # Optional: path of the binary inside the archive. Defaults to binary name.
+    # Matched by basename, so subdirectory paths in the archive are handled automatically.
+    # archive_path: binup
+
+  # Tool whose binaries live on an external CDN instead of GitHub release assets
+  # (e.g. Helm publishes to get.helm.sh rather than attaching tarballs to the release):
+  # - name: helm
+  #   repo: https://github.com/helm/helm
+  #   version_command: "helm version --short"
+  #   download_url: "https://get.helm.sh/helm-{tag}-{os}-{arch}.tar.gz"
+  #   # archive_path not needed — binary named 'helm' inside linux-amd64/ is found by basename
+
+  # Tool with version in the GitHub asset filename (use {version} or {tag}):
+  # - name: gh
+  #   repo: https://github.com/cli/cli
+  #   version: 2.55.0
+  #   version_command: "gh --version"
+  #   asset: "gh_{version}_{os}_{arch}.tar.gz"
+  #   archive_path: gh
+
+  # Tool with non-standard asset naming — use explicit per-platform map:
+  # - name: rtk
+  #   repo: https://github.com/rtk-ai/rtk
+  #   version_command: "rtk --version"
+  #   assets:
+  #     linux/amd64:  rtk-x86_64-unknown-linux-musl.tar.gz
+  #     linux/arm64:  rtk-aarch64-unknown-linux-gnu.tar.gz
+  #     darwin/amd64: rtk-x86_64-apple-darwin.tar.gz
+  #     darwin/arm64: rtk-aarch64-apple-darwin.tar.gz

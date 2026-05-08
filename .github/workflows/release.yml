@@ -1,0 +1,75 @@
+name: release
+
+on:
+  push:
+    tags:
+      - 'v*'
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version: stable
+
+      # Tagged release (v*): full GoReleaser publish — creates a real release
+      # with grouped changelog from commits since the previous tag.
+      - name: GoReleaser (tagged release)
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: goreleaser/goreleaser-action@v6
+        with:
+          version: latest
+          args: release --clean
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      # Main branch: build artifacts in snapshot mode (no publish), then
+      # re-publish a single rolling "devel" pre-release at HEAD.
+      - name: GoReleaser (snapshot for main)
+        if: ${{ !startsWith(github.ref, 'refs/tags/v') }}
+        uses: goreleaser/goreleaser-action@v6
+        with:
+          version: latest
+          args: release --clean --snapshot
+
+      - name: Compose devel release notes
+        if: ${{ !startsWith(github.ref, 'refs/tags/v') }}
+        run: |
+          last_tag=$(git tag --list 'v*' --sort=-version:refname | head -n1)
+          short=$(git rev-parse --short HEAD)
+          {
+            echo "Pre-release built from \`main\` at commit \`$short\`."
+            echo
+            if [ -n "$last_tag" ]; then
+              echo "### Changes since $last_tag"
+              git log --pretty='format:- %s (%h)' "$last_tag..HEAD"
+            else
+              echo "### Recent commits"
+              git log --pretty='format:- %s (%h)' -n 50
+            fi
+          } > devel-notes.md
+
+      - name: Publish devel pre-release
+        if: ${{ !startsWith(github.ref, 'refs/tags/v') }}
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release delete devel --yes --cleanup-tag 2>/dev/null || true
+          git push --delete origin devel 2>/dev/null || true
+          gh release create devel \
+            --prerelease \
+            --target "${GITHUB_SHA}" \
+            --title "Development build" \
+            --notes-file devel-notes.md \
+            dist/binup-*.tar.gz dist/binup-*.zip dist/checksums.txt
